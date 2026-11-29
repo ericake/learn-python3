@@ -10,7 +10,7 @@ The pages in www/ keep everything in localStorage; this app only adds
   GET  /sync         download a family's saved state (?family=code)
   PUT  /sync         upload a family's saved state
 
-Run:  python3 app.py   then open http://127.0.0.1:5000/
+Run:  python3 app.py   then open http://127.0.0.1:8000/
 '''
 
 import json, os, re, threading, time
@@ -131,4 +131,4 @@ def put_state():
     return jsonify(ok=True, updatedAt=updated)
 
 if __name__ == '__main__':
-    app.run(host=os.environ.get('HOST', '127.0.0.1'), port=int(os.environ.get('PORT', 5000)))
+    app.run(host=os.environ.get('HOST', '127.0.0.1'), port=int(os.environ.get('PORT', 8000)))

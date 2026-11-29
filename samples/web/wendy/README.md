@@ -25,7 +25,7 @@ pip install flask
 python3 app.py
 ```
 
-打开 http://127.0.0.1:5000/ 。默认家长密码 `1234`，可在 家长 › 设置 修改。
+打开 http://127.0.0.1:8000/ 。端口被占用时可用 `PORT=8080 python3 app.py` 换一个。默认家长密码 `1234`，可在 家长 › 设置 修改。
 
 数据保存在浏览器 localStorage。`app.py` 只提供两个可选接口：
 
