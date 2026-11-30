@@ -16,7 +16,7 @@
 
   var KEY = 'ww:data';
   var ACT_KEY = 'ww:acts';
-  var API = '';                // same origin as the Flask app
+  var API = '';                // relative to the page, so the site also works under a sub-path such as /v1/
   var STAR_SCORE = 5;          // one star counts as 5 points in the daily game score
 
   W.ACCOUNTS = [
@@ -232,7 +232,7 @@
     var list = localActs(), todo = list.filter(function (a) { return !a.sent; });
     if (!todo.length || !window.fetch) return;
     todo.forEach(function (a) {
-      fetch(API + '/activities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
+      fetch(API + 'activities', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
         .then(function (r) {
           if (!r.ok) return;
           var cur = localActs();
@@ -255,7 +255,7 @@
       return out.slice(0, limit);
     };
     if (!window.fetch) return Promise.resolve(merge([]));
-    return fetch(API + '/activities' + qs)
+    return fetch(API + 'activities' + qs)
       .then(function (r) { return r.ok ? r.json() : { items: [] }; })
       .then(function (j) { return merge(j.items || []); })
       .catch(function () { return merge([]); });
@@ -270,14 +270,14 @@
   }
   W.push = function () {
     if (!family()) return Promise.resolve(false);
-    return fetch(API + '/sync?family=' + encodeURIComponent(family()), {
+    return fetch(API + 'sync?family=' + encodeURIComponent(family()), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ updatedAt: data.updatedAt, data: data })
     }).then(function (r) { return r.ok; }).catch(function () { return false; });
   };
   W.pull = function () {
     if (!family() || !window.fetch) return Promise.resolve(false);
-    return fetch(API + '/sync?family=' + encodeURIComponent(family()))
+    return fetch(API + 'sync?family=' + encodeURIComponent(family()))
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !j.data || !(j.updatedAt > data.updatedAt)) return false;

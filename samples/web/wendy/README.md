@@ -33,3 +33,13 @@ python3 app.py
 - `GET/PUT /sync?family=家庭码`：在 家长 › 设置 填同一个家庭码即可在多台设备间同步
 
 服务器数据写在 `data/`（可用环境变量 `WENDY_DATA` 改位置）。直接双击打开 `www/index.html` 也能离线使用，只是没有云同步。
+
+## 部署到 VPS（http://服务器IP/v1/）
+
+在自己的电脑上（有 SSH key 的那台）运行一行命令，服务器会自己从 GitHub 下载代码、安装 nginx + gunicorn、注册 systemd 服务，并把站点挂在 `/v1/`：
+
+```
+curl -fsSL https://raw.githubusercontent.com/ericake/learn-python3/claude/brave-brown-a8nhgj/samples/web/wendy/deploy/setup-server.sh | ssh root@167.172.70.169 bash
+```
+
+再运行一次就是更新；保存的数据在服务器 `/opt/wendy/data`，不会被覆盖。
