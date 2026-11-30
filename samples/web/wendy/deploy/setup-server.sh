@@ -16,7 +16,6 @@ BRANCH=${BRANCH:-claude/brave-brown-a8nhgj}
 DIR=/opt/wendy
 PORT=8001
 SNIPPET=/etc/nginx/snippets/wendy-v1.conf
-OLD_APP=${OLD_APP:-/opt/sudoku/sudoku_sync.py}
 OLD_SERVICE=${OLD_SERVICE:-sudoku}
 OLD_PORT=8002
 
@@ -25,34 +24,25 @@ OLD_PORT=8002
 port80() { ss -ltnp | grep -E ':80\b' || true; }
 
 # --------------------------------------------------------------- 1. free port 80
-if [ -f "$OLD_APP" ] && port80 | grep -q python3; then
-  echo "==> Moving $OLD_APP from port 80 to $OLD_PORT"
-  # exactly one non-comment line may mention 80 (e.g. PORT = 80, or ("", 80)); otherwise stop untouched
-  HITS=$(grep -nE '(^|[^0-9.])80([^0-9.]|$)' "$OLD_APP" | grep -vE '^[0-9]+:\s*#' || true)
-  if [ "$(printf '%s\n' "$HITS" | grep -c .)" != 1 ]; then
-    echo "!!  Could not tell which line of $OLD_APP sets port 80. Nothing was changed."
-    echo "    Lines mentioning 80:"
-    printf '%s\n' "$HITS"
-    echo "    Paste these lines to Claude to finish the setup."
-    exit 1
-  fi
-  LINE=${HITS%%:*}
-  BACKUP="$OLD_APP.bak.$(date +%s)"
-  cp "$OLD_APP" "$BACKUP"
-  sed -i -E "${LINE}s/(^|[^0-9.])80([^0-9.]|\$)/\\1$OLD_PORT\\2/" "$OLD_APP"
-  echo "    line $LINE is now: $(sed -n "${LINE}p" "$OLD_APP" | sed 's/^[[:space:]]*//')"
+# The sudoku service reads its port from SUDOKU_PORT in sudoku.service. A systemd
+# drop-in overrides it to an internal port; neither sudoku_sync.py nor the unit
+# file is edited. Undo: rm -r /etc/systemd/system/sudoku.service.d && systemctl daemon-reload
+DROPIN=/etc/systemd/system/$OLD_SERVICE.service.d/wendy-port.conf
+if systemctl cat "$OLD_SERVICE" >/dev/null 2>&1 && port80 | grep -q python3 && [ ! -f "$DROPIN" ]; then
+  echo "==> Moving the $OLD_SERVICE service from port 80 to $OLD_PORT"
+  mkdir -p "$(dirname "$DROPIN")"
+  printf '[Service]\nEnvironment=SUDOKU_PORT=%s\n' "$OLD_PORT" > "$DROPIN"
+  systemctl daemon-reload
   systemctl restart "$OLD_SERVICE"
-  for _ in $(seq 1 10); do ss -ltn | grep -qE ":$OLD_PORT\b" && break; sleep 1; done
+  for _ in $(seq 1 15); do ss -ltn | grep -qE ":$OLD_PORT\b" && break; sleep 1; done
   if ! ss -ltn | grep -qE ":$OLD_PORT\b"; then
-    echo "!!  $OLD_SERVICE did not come back on port $OLD_PORT. Restoring the backup."
-    cp "$BACKUP" "$OLD_APP"
-    systemctl restart "$OLD_SERVICE"
+    echo "!!  $OLD_SERVICE did not come back on port $OLD_PORT. Undoing."
+    rm -f "$DROPIN"; systemctl daemon-reload; systemctl restart "$OLD_SERVICE"
     exit 1
   fi
-  echo "    backup: $BACKUP"
 fi
 ROOT_UPSTREAM=""
-if [ -f "$OLD_APP" ] && grep -qE "(^|[^0-9])$OLD_PORT([^0-9]|\$)" "$OLD_APP"; then
+if [ -f "$DROPIN" ]; then
   ROOT_UPSTREAM="http://127.0.0.1:$OLD_PORT"
 fi
 if port80 | grep -vq nginx; then
