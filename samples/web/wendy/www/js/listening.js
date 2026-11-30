@@ -1,5 +1,5 @@
 /*
- * 磨耳朵: listen to a sentence, pick A or B.
+ * 磨耳朵: listen to a sentence (it plays by itself), pick A or B.
  *  - correct (first try): 1–3 trophies by 熟练度, 熟练度 +5
  *  - wrong: 熟练度 −4, try again
  *  - 10 sentences a round, reported every 5
@@ -106,24 +106,6 @@
     });
   }
 
-  function startMask() {
-    var first = !st().seenIntro;
-    var o = document.createElement('div');
-    o.className = 'overlay';
-    o.style.background = 'rgba(229,87,142,.92)';
-    o.innerHTML = '<button style="border:none;background:none;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;gap:18px;cursor:pointer;font-family:inherit">' +
-      '<span style="width:150px;height:150px;border-radius:50%;background:#FFFFFF;color:#E5578E;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 #B93A6C;animation:bob 2s ease-in-out infinite">' + W.svg('speakerBig', 72) + '</span>' +
-      '<span class="display" style="font-size:34px">点一下开始听</span>' +
-      (first ? '<span style="font-size:17px;font-weight:700;max-width:280px;line-height:1.5">听大喇叭里的句子，选出你听到的是 A 还是 B。每个选项也可以单独再听一遍。</span>' : '') + '</button>';
-    document.body.appendChild(o);
-    o.querySelector('button').focus();
-    o.addEventListener('click', function () {
-      o.remove();
-      st().seenIntro = true; W.save();
-      playTarget();
-    });
-  }
-
   W.bind(app, {
     play: playTarget,
     hear: function (el) { W.say(R.qs[R.i].opts[+el.getAttribute('data-k')], 'en-US'); },
@@ -132,6 +114,6 @@
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
   W.ready(function () {
-    W.pickAccount('谁来磨耳朵？').then(function () { newRound(); render(); startMask(); });
+    newRound(); render(); playTarget();
   });
 })(window.WW);

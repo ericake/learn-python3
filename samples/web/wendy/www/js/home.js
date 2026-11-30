@@ -44,11 +44,11 @@
     var rows = list.map(function (t) {
       var c = W.checkin(today, me, t.id), st = c ? c.state : '';
       var sub = st === 'done' ? '已完成' : (st === 'pending' ? '等爸爸妈妈确认' : '待完成');
-      return '<a class="task ' + st + '" href="checkin.html#' + t.id + '">' +
+      return '<div class="task ' + st + '" data-task="' + t.id + '" data-act="task" data-id="' + t.id + '" style="cursor:pointer">' +
         '<span class="ic" style="background:' + (W.TASK_ICONS[t.icon] || '#FFF1CC') + '">' + W.svg(t.icon, 28) + '</span>' +
         '<span class="body"><span class="name">' + W.esc(t.name) + '</span><span class="sub">' + sub + '</span></span>' +
         '<span class="pill">' + W.star(16) + '+' + t.pts + '</span>' +
-        '<span class="check" aria-hidden="true">' + W.svg('check', 28) + '</span></a>';
+        '<button class="check" aria-label="' + (st ? '撤销或查看 ' : '打卡 ') + W.esc(t.name) + '">' + W.svg('check', 28) + '</button></div>';
     }).join('');
     return '<section class="tasks" aria-labelledby="h-tasks"><h2 class="h2" id="h-tasks">今天的任务' + W.squiggle(136, '#FF7A59') + '</h2>' +
       (rows || '<div class="card empty">今天没有任务，去玩游戏吧</div>') + '</section>';
@@ -126,6 +126,7 @@
   }
 
   W.bind(app, {
+    task: function (el) { W.tapTask(el.getAttribute('data-id'), render); },
     acct: function (el) {
       W.setCurrent(el.getAttribute('data-id'));
       render();

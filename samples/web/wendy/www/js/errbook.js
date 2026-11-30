@@ -19,6 +19,11 @@
     S.total = S.q.length;
   }
 
+  /* read the word aloud as soon as a question shows up */
+  function announce() {
+    if (S.view === 'today' && S.i < S.q.length) W.say(item(S.q[S.i]).word, 'zh-CN');
+  }
+
   function pic(it) {
     if (it.pic === 'eagle') return W.svg('eagle', 220, 'animation: bob 2.4s ease-in-out infinite');
     return '<span role="img" aria-label="' + W.esc(it.word) + '" style="font-size:120px;line-height:1;animation:bob 2.4s ease-in-out infinite;display:inline-block">' + it.pic + '</span>';
@@ -103,7 +108,7 @@
       W.bounce(btn); W.fly(btn, TROPHIES, 'trophy');
       if (star) setTimeout(function () { W.fly(btn, 1, 'star'); W.confetti(btn); }, 500);
       W.say(it.right.say);
-      setTimeout(function () { S.i++; S.picked = null; S.order = W.shuffle([0, 1]); render(); }, 1300);
+      setTimeout(function () { S.i++; S.picked = null; S.order = W.shuffle([0, 1]); render(); announce(); }, 1300);
     } else {
       if (firstTry) S.done++;
       S.missed[id] = 1;
@@ -123,13 +128,13 @@
   }
 
   W.bind(app, {
-    view: function (el) { S.view = el.getAttribute('data-v'); if (S.view === 'today' && S.i >= S.q.length) startSession(); render(); },
+    view: function (el) { S.view = el.getAttribute('data-v'); if (S.view === 'today' && S.i >= S.q.length) startSession(); render(); announce(); },
     pick: pick,
     say: function (el) { W.say(el.getAttribute('data-t'), 'zh-CN'); }
   });
   window.addEventListener('pagehide', flush);
 
   W.ready(function () {
-    W.pickAccount('谁来复习错题？').then(function () { startSession(); render(); });
+    startSession(); render(); announce();
   });
 })(window.WW);

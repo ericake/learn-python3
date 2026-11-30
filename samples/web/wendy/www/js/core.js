@@ -194,6 +194,25 @@
     setCheckin(date, acct, taskId, { state: 'done', ts: Date.now(), confirmed: true });
     W.award({ acct: acct, date: date, stars: t ? t.pts : 0, reason: '家长确认 · ' + (t ? t.name : ''), game: 'checkin' });
   };
+  /* Tap on a task (home page and 打卡页): check in, or undo when tapped again within 5 s. */
+  var UNDO_MS = 5000, recentTap = {};
+  W.tapTask = function (id, render) {
+    var today = W.today(), me = data.current, c = W.checkin(today, me, id), t = W.taskById(id);
+    if (!t) return;
+    var rowOf = function () { return document.querySelector('[data-task="' + id + '"]'); };
+    var undo = function () { W.undoTask(today, me, id); delete recentTap[id]; render(); };
+    if (c && recentTap[id] && Date.now() - recentTap[id] < UNDO_MS) { undo(); W.toast('已撤销「' + t.name + '」'); return; }
+    if (c) { W.shake(rowOf()); W.toast(c.state === 'pending' ? '等爸爸妈妈确认哦' : '已经完成啦'); return; }
+    var before = W.dayProgress(today, me).all;
+    var res = W.doTask(today, me, id);
+    recentTap[id] = Date.now();
+    render();
+    var row = rowOf();
+    W.bounce(row);
+    if (res === 'done' && row) W.fly(row.querySelector('.go, .check') || row, t.pts, 'star');
+    W.toast(res === 'done' ? '打卡成功！5 秒内再点一下可撤销' : '已提交，等爸爸妈妈确认', { label: '撤销', fn: undo }, UNDO_MS);
+    if (!before && W.dayProgress(today, me).all) setTimeout(function () { W.confetti(row); }, 450);
+  };
   W.dayProgress = function (date, acct) {
     var list = W.tasksFor(date), done = 0, pending = 0;
     list.forEach(function (t) {
@@ -334,7 +353,8 @@
       '<a class="sq-btn" href="' + (o.back || 'index.html') + '" aria-label="回首页">' + W.svg('home', 22) + '</a>' +
       '<div class="title">' + (o.buddy ? '<span class="buddy" data-buddy role="img" aria-label="' + W.esc(o.buddyLabel || '') + '">' + W.svg(o.buddy, 40) + '</span>' : '') + '<span>' + W.esc(o.title) + '</span></div>' +
       '<div class="right">' +
-      (o.trophies === false ? '' : '<span class="chip" data-trophy-chip aria-label="奖杯">' + W.trophy(18) + '<span data-trophy-n>' + W.fmtNum(t.trophies) + '</span></span>') +
+      (o.trophies === false ? '' : '<button class="chip" data-switch data-trophy-chip aria-label="' + W.esc(W.acct(data.current).name) + ' 的奖杯，点一下换人" style="border:none;cursor:pointer;padding:5px 12px 5px 5px">' +
+        '<span class="av" style="width:28px;height:28px;font-size:13px;background:' + W.acct(data.current).avBg + ';color:' + W.acct(data.current).avFg + '">' + W.acct(data.current).av + '</span>' + W.trophy(18) + '<span data-trophy-n>' + W.fmtNum(t.trophies) + '</span></button>') +
       '<span class="chip" data-chip aria-label="星星">' + W.star(20, '#FFC93C', '#F59E0B', 'animation: twinkle 2.4s ease-in-out infinite') + '<span data-star-n>' + W.fmtNum(t.stars) + '</span></span>' +
       '</div></header>';
   };
@@ -442,17 +462,36 @@
   };
 
   /* ------------------------------------------------------------ speech */
-  W.say = function (text, lang) {
-    if (!('speechSynthesis' in window)) return;
-    lang = lang || 'zh-CN';
+  /*
+   * Speak right away. Browsers may block speech until the page has been touched
+   * once; in that case the sentence is replayed on the first touch or key press.
+   */
+  var pendingSay = null;
+  function unlockSay() {
+    if (!pendingSay) return;
+    var p = pendingSay;
+    pendingSay = null;
+    speak(p.text, p.lang);
+  }
+  ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockSay, true); });
+  function speak(text, lang) {
+    var started = false;
     var u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     u.rate = lang.indexOf('en') === 0 ? 0.85 : 0.9;
     var voices = speechSynthesis.getVoices().filter(function (v) { return v.lang.replace('_', '-').indexOf(lang.slice(0, 2)) === 0; });
     var exact = voices.filter(function (v) { return v.lang.replace('_', '-') === lang; })[0];
     if (exact || voices[0]) u.voice = exact || voices[0];
+    u.onstart = function () { started = true; };
+    u.onerror = function (e) { if (!started && e.error === 'not-allowed') pendingSay = { text: text, lang: lang }; };
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
+    setTimeout(function () { if (!started && !speechSynthesis.speaking) pendingSay = { text: text, lang: lang }; }, 700);
+  }
+  W.say = function (text, lang) {
+    if (!('speechSynthesis' in window)) return;
+    pendingSay = null;
+    speak(text, lang || 'zh-CN');
   };
 
   /* ------------------------------------------------------------ dialogs */
@@ -535,6 +574,13 @@
       });
     });
   };
+
+  /* the avatar in a game's top bar switches account; the game restarts for that person */
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-switch]')) return;
+    var was = data.current;
+    W.pickAccount('换谁来玩？').then(function (id) { if (id && id !== was) location.reload(); });
+  });
 
   /* keep chips fresh, pull remote state once per page */
   W.on('change', W.refreshChips);

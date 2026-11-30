@@ -2,11 +2,9 @@
 (function (W) {
   'use strict';
   var app = document.getElementById('app');
-  var UNDO_MS = 5000;
   var S = {
     tab: 'today', sub: 'overview', parentOk: false,
     month: W.today().slice(0, 7), sel: W.today(), dayActs: null,
-    recent: {},            // taskId -> timestamp of the check-in (for the 5 s undo)
     edit: null, ledgerAcct: 'all'
   };
 
@@ -49,31 +47,7 @@
       '</section>' +
       '<section class="tasks" aria-label="今天的任务">' + (rows || '<div class="card empty">今天没有任务</div>') + '</section>';
   }
-  function onTask(el) {
-    var id = el.getAttribute('data-id'), today = W.today(), me = W.current();
-    var c = W.checkin(today, me, id), t = W.taskById(id);
-    var recent = S.recent[id] && Date.now() - S.recent[id] < UNDO_MS;
-    if (c && recent) {               // second tap within 5 s: undo
-      W.undoTask(today, me, id);
-      delete S.recent[id];
-      render();
-      W.toast('已撤销「' + t.name + '」');
-      return;
-    }
-    if (c) { W.shake(el); W.toast(c.state === 'pending' ? '等爸爸妈妈确认哦' : '已经完成啦'); return; }
-    var before = W.dayProgress(today, me);
-    var res = W.doTask(today, me, id);
-    S.recent[id] = Date.now();
-    render();
-    var row = app.querySelector('[data-task="' + id + '"]'), btn = row && row.querySelector('.go');
-    W.bounce(row);
-    if (res === 'done') W.fly(btn, t.pts, 'star');
-    W.toast(res === 'done' ? '打卡成功！5 秒内再点一下可撤销' : '已提交，等爸爸妈妈确认', {
-      label: '撤销', fn: function () { W.undoTask(today, me, id); delete S.recent[id]; render(); }
-    }, UNDO_MS);
-    var after = W.dayProgress(today, me);
-    if (after.all && !before.all) setTimeout(function () { W.confetti(row); }, 450);
-  }
+  function onTask(el) { W.tapTask(el.getAttribute('data-id'), render); }
 
   /* ------------------------------------------------------------ 日历 */
   var KING = { wendy: ['👑', 'Wendy 得分王'], eric: ['👨', '爸爸得分王'], tie: ['🏆', '并列'], zero: ['🙁', '两人都是 0 分'] };

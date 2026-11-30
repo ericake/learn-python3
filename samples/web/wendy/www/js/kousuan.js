@@ -14,7 +14,7 @@
   var TIER_NAME = ['10 以内加法', '10 以内减法', '20 以内不进退位', '20 以内进退位', '50 以内加减', '100 以内加减一位数', '100 以内两位数加减', '乘法口诀', '乘除混合'];
 
   var R = null;          // current round
-  var timer = null;
+  var LIMIT = 10;       // seconds per question
 
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
   function mk(a, op, b) { var ans = op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b; return { a: a, op: op, b: b, ans: String(ans), q: a + op + b }; }
@@ -66,21 +66,7 @@
 
   function state(acct) { return W.gameState('kousuan', acct, function () { return { tier: 1, streak: 0, best: 0 }; }); }
 
-  /* ------------------------------------------------------------ start / result */
-  function startScreen() {
-    var me = W.current(), s = state(me), book = W.errbook(me).math.length;
-    stopTimer();
-    app.innerHTML = W.topbar({ title: '口算', buddy: 'fox', buddyLabel: '狐狸' }) +
-      '<div class="col full">' +
-      '<button class="acct" data-act="who" aria-pressed="true" style="height:64px">' + W.avatar(me) + '<span class="meta"><span class="name">' + W.acct(me).name + '</span><span class="score" style="color:#6B5A50">点这里换人</span></span></button>' +
-      '<section class="card" style="box-shadow:0 4px 0 #F5B9A6;border:3px solid #FFE3DA;border-radius:28px;align-items:center;text-align:center;padding:24px 16px">' +
-      '<div class="display" style="font-size:30px">第 ' + s.tier + ' 档</div><div class="muted">' + TIER_NAME[s.tier - 1] + ' · 答对一题 ' + W.trophy(16) + '×' + TROPHIES[s.tier - 1] + '</div>' +
-      tierBar(s) +
-      '<div class="muted" style="font-size:14px">一轮 30 题 · 每 10 题 +1 星 · 连对 10 题升一档</div>' +
-      '<button class="btn block" data-act="start" style="height:64px;font-size:22px">开始一轮</button>' +
-      (book ? '<div class="muted" style="font-size:14px">错题本里有 ' + book + ' 道口算题，会混在这一轮里复习</div>' : '') +
-      '</section></div>';
-  }
+  /* ------------------------------------------------------------ result */
   function tierBar(s) {
     var segs = '';
     for (var i = 0; i < 10; i++) segs += '<div style="background:' + (i < s.streak % 10 ? '#FF7A59' : '#F1E3C8') + '"></div>';
@@ -88,7 +74,7 @@
       '<div class="muted" style="font-size:13px">' + (s.tier >= MAX_TIER ? '已经是最高档啦' : '再连对 ' + (10 - s.streak % 10) + ' 题升到第 ' + (s.tier + 1) + ' 档') + '</div></div>';
   }
   function resultScreen() {
-    stopTimer();
+    clearTimeout(R.qT);
     var me = W.current(), s = state(me);
     var acc = R.answered ? Math.round(R.right / R.answered * 100) : 0;
     var secs = Math.round((Date.now() - R.t0) / 1000);
@@ -117,16 +103,16 @@
     // spread the review questions over the first half of the round
     review.forEach(function (r, i) { qs.splice(Math.min(qs.length, 2 + i * 3), 0, r); });
     R = { qs: qs, i: 0, input: '', status: null, hint: false, answered: 0, right: 0, trophies: 0, stars: 0, wrong: [], tierUps: 0, t0: Date.now(), batch: { n: 0, t: 0, s: 0 }, requeue: [] };
-    timer = setInterval(updateTimer, 1000);
+    arm();
     play();
   }
-  function stopTimer() { clearInterval(timer); timer = null; }
-  function updateTimer() {
-    var el = app.querySelector('[data-time]');
-    if (!el || !R) return;
-    var s = Math.round((Date.now() - R.t0) / 1000);
-    el.textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2);
+  /* 10 s per question; running out counts as a wrong answer */
+  function arm() {
+    clearTimeout(R.qT);
+    R.qStart = Date.now(); R.frozen = null;
+    R.qT = setTimeout(function () { if (!R.status) { R.input = ''; resolve(false, true); } }, LIMIT * 1000);
   }
+  function elapsed() { return R.frozen !== null && R.frozen !== undefined ? R.frozen : (Date.now() - R.qStart) / 1000; }
   function current() { return R.qs[R.i]; }
 
   function play() {
@@ -147,8 +133,9 @@
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
       '<span class="pill" style="background:#FFFFFF;color:#3A2E2A;box-shadow:0 2px 0 #F1E3C8">第 ' + s.tier + ' 档 · 连对 ' + s.streak % 10 + '/10</span>' +
       (x.review ? '<span class="pill" style="background:#EEE6FF;color:#5B3DB5">错题复习</span>' : '') +
-      '<span class="pill" style="background:#FFFFFF;color:#3A2E2A;box-shadow:0 2px 0 #F1E3C8" aria-label="用时"><span data-time>0:00</span></span></div>' +
-      '<div data-card style="background:#FFFFFF;border-radius:28px;padding:34px 12px;display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:0 4px 0 #F5B9A6;border:3px solid #FFE3DA">' +
+      '</div>' +
+      '<div data-card style="background:#FFFFFF;border-radius:28px;padding:16px 12px 34px;display:flex;flex-direction:column;align-items:center;gap:22px;box-shadow:0 4px 0 #F5B9A6;border:3px solid #FFE3DA">' +
+      '<div class="countdown" role="timer" aria-label="倒计时"><div style="animation-delay:-' + elapsed().toFixed(2) + 's;animation-play-state:' + (R.status ? 'paused' : 'running') + '"></div></div>' +
       '<div style="display:flex;align-items:center;gap:' + (big ? 8 : 12) + 'px;font-size:' + (big ? 46 : 60) + 'px;font-weight:800;line-height:1">' +
       '<span>' + x.a + '</span><span style="color:#FF7A59">' + (x.op === '-' ? '−' : x.op) + '</span><span>' + x.b + '</span><span style="color:#8A7468">=</span>' +
       '<span data-ans aria-live="polite" style="min-width:' + (big ? 80 : 92) + 'px;height:80px;padding:0 8px;border-radius:18px;background:' + ansBg + ';border:3px ' + ansLine + ' ' + ansBorder + ';display:flex;align-items:center;justify-content:center;color:' + ansColor + '">' + (R.status === 'wrong' ? x.ans : (R.input || '?')) + '</span></div>' +
@@ -157,7 +144,6 @@
       '<div style="display:flex;justify-content:center"><button data-act="hint" aria-label="提示" style="width:64px;height:64px;border:none;border-radius:50%;background:#FFF1CC;box-shadow:0 4px 0 #F0D58A;cursor:pointer;display:flex;align-items:center;justify-content:center"' + (R.hint || R.status ? ' disabled' : '') + '>' + W.svg('bulb', 28) + '</button></div>' +
       '</div>' +
       '<div class="col"><div class="keypad">' + keys + '</div></div>';
-    updateTimer();
   }
 
   function press(k, btn) {
@@ -167,7 +153,12 @@
     if (R.input.length >= 4) return;
     R.input += k;
     if (R.input.length < x.ans.length) return play();
-    var right = R.input === x.ans, me = W.current(), s = state(me);
+    resolve(R.input === x.ans, false);
+  }
+  function resolve(right, timedOut) {
+    var x = current(), me = W.current(), s = state(me);
+    clearTimeout(R.qT);
+    R.frozen = (Date.now() - R.qStart) / 1000;
     R.status = right ? 'right' : 'wrong';
     if (!x.again) R.answered++;
     play();
@@ -188,6 +179,7 @@
     } else {
       s.streak = 0;
       W.shake(box);
+      if (timedOut) W.toast('时间到啦，答案是 ' + x.ans);
       W.addMathMistake(me, x.q, x.ans);
       if (R.wrong.indexOf(x.q) < 0) R.wrong.push(x.q);
       // ask it again three questions later (review queue)
@@ -215,12 +207,12 @@
     R.i++; R.input = ''; R.status = null; R.hint = false;
     if (R.answered >= ROUND && !R.qs.slice(R.i).some(function (q) { return q.again; })) { flushBatch(); return resultScreen(); }
     if (R.i >= R.qs.length) { flushBatch(); return resultScreen(); }
+    arm();
     play();
   }
 
   W.bind(app, {
     start: startRound,
-    who: function () { W.pickAccount().then(function (id) { if (id) startScreen(); }); },
     key: function (el) { press(el.getAttribute('data-k'), el); },
     hint: function () { if (!R.status) { R.hint = true; play(); } }
   });
@@ -231,6 +223,6 @@
   });
 
   W.ready(function () {
-    W.pickAccount('谁来做口算？').then(startScreen);
+    startRound();
   });
 })(window.WW);

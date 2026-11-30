@@ -85,21 +85,34 @@
     }).join('') + '</section>';
   }
 
+  /* size / difficulty sheet, opened from the size chip; picking one starts a new game */
   function setup() {
     var s = st();
-    app.innerHTML = W.topbar({ title: '数独', buddy: 'panda', buddyLabel: '熊猫' }) +
-      '<div class="col">' + vsCard() +
-      '<section class="card" style="border-radius:28px;box-shadow:0 4px 0 #A9D0F5">' +
-      '<div style="font-weight:800;font-size:18px">选大小</div><div class="tabs" role="radiogroup">' + [6, 8, 9].map(function (n) {
-        return '<button role="radio" data-act="size" data-n="' + n + '" aria-selected="' + (s.size === n) + '" aria-checked="' + (s.size === n) + '">' + n + '×' + n + '</button>';
+    var o = W.overlay('<div class="big">换一局</div>' +
+      '<div style="font-weight:800;font-size:18px">大小</div><div class="tabs" role="radiogroup">' + [6, 8, 9].map(function (n) {
+        return '<button role="radio" data-n="' + n + '" aria-selected="' + (s.size === n) + '" aria-checked="' + (s.size === n) + '">' + n + '×' + n + '</button>';
       }).join('') + '</div>' +
-      '<div style="font-weight:800;font-size:18px">选难度</div><div class="tabs" role="radiogroup">' + DIFF.map(function (d) {
-        return '<button role="radio" data-act="diff" data-d="' + d.id + '" aria-selected="' + (s.diff === d.id) + '" aria-checked="' + (s.diff === d.id) + '">' + d.name + '</button>';
+      '<div style="font-weight:800;font-size:18px">难度</div><div class="tabs" role="radiogroup">' + DIFF.map(function (d) {
+        return '<button role="radio" data-d="' + d.id + '" aria-selected="' + (s.diff === d.id) + '" aria-checked="' + (s.diff === d.id) + '">' + d.name + '</button>';
       }).join('') + '</div>' +
-      '<div class="muted" style="font-size:14px">每填对一格 ' + W.trophy(14) + '×' + DIFF[s.diff].trophies + ' · 通关 ' + W.star(14) + '×' + STARS[s.size][s.diff] + ' · 提示 ' + DIFF[s.diff].hints + ' 次 · 错 ' + MAX_MISTAKES + ' 次就失败</div>' +
-      '<button class="btn block" data-act="new" style="height:64px;font-size:22px">开始</button>' +
-      (s.cur && !s.cur.over ? '<button class="btn soft block" data-act="resume">继续上一局（' + s.cur.n + '×' + s.cur.n + ' ' + DIFF[s.cur.diff].name + '）</button>' : '') +
-      '</section></div>';
+      '<div class="muted" style="font-size:14px" data-rules></div>' +
+      '<button class="btn block" data-go style="height:60px;font-size:20px">开始</button>');
+    var rules = function () {
+      o.querySelector('[data-rules]').innerHTML = '每填对一格 ' + W.trophy(14) + '×' + DIFF[s.diff].trophies + ' · 通关 ' + W.star(14) + '×' + STARS[s.size][s.diff] + ' · 提示 ' + DIFF[s.diff].hints + ' 次 · 错 ' + MAX_MISTAKES + ' 次就失败';
+    };
+    rules();
+    o.addEventListener('click', function (e) {
+      if (e.target === o) return o.remove();
+      var n = e.target.closest('[data-n]'), d = e.target.closest('[data-d]');
+      if (n) s.size = +n.getAttribute('data-n');
+      if (d) s.diff = +d.getAttribute('data-d');
+      if (n || d) {
+        o.querySelectorAll('[data-n]').forEach(function (b) { b.setAttribute('aria-selected', +b.getAttribute('data-n') === s.size); b.setAttribute('aria-checked', +b.getAttribute('data-n') === s.size); });
+        o.querySelectorAll('[data-d]').forEach(function (b) { b.setAttribute('aria-selected', +b.getAttribute('data-d') === s.diff); b.setAttribute('aria-checked', +b.getAttribute('data-d') === s.diff); });
+        W.save(); rules();
+      }
+      if (e.target.closest('[data-go]')) { o.remove(); newGame(); }
+    });
   }
 
   /* ------------------------------------------------------------ board */
@@ -156,7 +169,7 @@
     app.innerHTML = W.topbar({ title: '数独', buddy: 'panda', buddyLabel: '熊猫' }) +
       '<div class="col">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
-      '<span style="font-size:16px;font-weight:800;color:#FFFFFF;background:#3E8EDE;border-radius:999px;padding:5px 14px">' + n + '×' + n + ' · ' + DIFF[G.diff].name + '</span>' +
+      '<button data-act="setup" aria-label="换大小或难度" style="border:none;cursor:pointer;font-size:16px;font-weight:800;color:#FFFFFF;background:#3E8EDE;border-radius:999px;padding:8px 14px;display:inline-flex;align-items:center;gap:4px">' + n + '×' + n + ' · ' + DIFF[G.diff].name + ' <span style="transform:rotate(90deg);display:inline-flex">' + W.svg('chevronRight', 14) + '</span></button>' +
       '<span style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px" aria-label="错误 ' + G.mistakes + '/' + MAX_MISTAKES + '">错误 ' + strikes + '</span></div>' +
       '<div style="height:12px;border-radius:999px;background:#DCEFFF;overflow:hidden" role="progressbar" aria-label="进度" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><div style="height:100%;width:' + pct + '%;background:#3E8EDE;border-radius:999px;transition:width .3s"></div></div>' +
       '<div data-board style="display:grid;grid-template-columns:repeat(' + n + ',minmax(0,1fr));border:3px solid #3E8EDE;border-radius:18px;overflow:hidden;background:#FFFFFF">' + board() + '</div>' +
@@ -231,10 +244,7 @@
   }
 
   W.bind(app, {
-    size: function (el) { st().size = +el.getAttribute('data-n'); W.save(); setup(); },
-    diff: function (el) { st().diff = +el.getAttribute('data-d'); W.save(); setup(); },
-    'new': newGame,
-    resume: function () { G = st().cur; play(); },
+    setup: function () { if (!G || G.over || !G.undo.length || confirm('放弃这一局，换大小或难度？')) setup(); },
     cell: function (el) { G.sel = +el.getAttribute('data-i'); play(); },
     num: function (el) { place(+el.getAttribute('data-n')); },
     erase: function () {
@@ -261,7 +271,7 @@
       G.hints--;
       place(G.sol[G.sel], true);
     },
-    newgame: function () { if (!G || G.over || confirm('放弃这一局，开新游戏？')) setup(); }
+    newgame: function () { if (!G || G.over || !G.undo.length || confirm('放弃这一局，开新游戏？')) newGame(); }
   });
   document.addEventListener('keydown', function (e) {
     if (!G || G.over || !app.querySelector('[data-board]') || document.querySelector('.overlay')) return;
@@ -271,9 +281,7 @@
   });
 
   W.ready(function () {
-    W.pickAccount('谁来玩数独？').then(function () {
-      var s = st();
-      if (s.cur && !s.cur.over) { G = s.cur; play(); } else setup();
-    });
+    var s = st();
+    if (s.cur && !s.cur.over) { G = s.cur; play(); } else newGame();
   });
 })(window.WW);

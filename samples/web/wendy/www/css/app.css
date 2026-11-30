@@ -201,3 +201,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* 口算 per-question countdown: the bar shrinks toward the left, green → orange → red */
+@keyframes drain {
+  0% { transform: scaleX(1); background: #3BB89A; }
+  60% { background: #3BB89A; }
+  80% { background: #FF9F43; }
+  100% { transform: scaleX(0); background: #FF5A3C; }
+}
+.countdown { width: 100%; height: 14px; border-radius: 999px; background: #F4EADB; overflow: hidden; }
+.countdown > div { height: 100%; border-radius: 999px; transform-origin: left center; animation: drain 10s linear forwards; }

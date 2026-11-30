@@ -114,6 +114,7 @@
   });
 
   W.ready(function () {
-    W.pickAccount('谁来玩反义词？').then(function () { startLevel(); });
+    startLevel();
+    W.say('把意思相反的两个英文单词连在一起', 'zh-CN');
   });
 })(window.WW);
